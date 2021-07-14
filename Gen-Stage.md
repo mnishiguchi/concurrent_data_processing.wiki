@@ -31,39 +31,6 @@ Stage -> Stage -> Stage
   - Can Consumer's processing be delayed?
   - What system resources are available to me?
 
-## Using multiple consumers
-
-- TL;DR: Start multiple consumers
-
-```elixir
-defmodule PageConsumer do
-  use GenStage
-
-  def child_spec(id) do
-    Supervisor.child_spec(__MODULE__, id: {__MODULE__, id})
-  end
-
-  ...
-```
-
-```elixir
-defmodule Cdp.Application do
-  use Application
-
-  @impl true
-  def start(_type, _args) do
-    children = [
-      PageProducer,
-      PageConsumer.child_spec(1),
-      PageConsumer.child_spec(2)
-    ]
-
-    opts = [strategy: :one_for_one, name: Cdp.Supervisor]
-    Supervisor.start_link(children, opts)
-  end
-end
-```
-
 ## Buffering events
 
 - default `:buffer_size` option:
@@ -79,4 +46,28 @@ end
 
 ## Consumer supervisor
 
+- Useful when we want to use multiple consumers to process events one by one, concurrently
 - automatically starts a process for each event and passes the event as an argument to that process when it receives a list of events from a producer
+- a special type of supervisor that works similarly to a `Consumer`
+- restart the process in case of an error
+- easy to scale; just increase `:max_demand` in `ConsumerSupervisor` module
+- https://hexdocs.pm/gen_stage/ConsumerSupervisor.html
+
+### Worker process
+
+- can be `Task.start_link`, `GenServer` processes etc
+- Keep in mind that all child processes must exit with reason `:normal` or `:shutdown`, so the supervisor can re-issue demand. You can do this by returning `{:stop, :normal, state}` from a process callback when you’re ready to terminate it.
+
+## How to find out number of logical cores at runtime?
+
+```elixir
+# get the number of logical cores available programmatically
+System.schedulers_online()
+
+# could be useful if you want to set ConsumerSupervisor’s max_demand dynamically, for example:
+max_demand = System.schedulers_online() * 2
+```
+
+## When to use GenStage stages
+
+- according to the runtime needs, typically when you need to provide back-pressure or leverage concurrency
