@@ -71,3 +71,72 @@ max_demand = System.schedulers_online() * 2
 ## When to use GenStage stages
 
 - according to the runtime needs, typically when you need to provide back-pressure or leverage concurrency
+
+## When to use Registry
+
+- when adding more than one processes of the same type
+
+## Dispatcher
+
+- takes care of sending the events when `:producer` and `:producer_consumer` stages send events to consumers
+- default: `DemandDispatcher`
+- https://hexdocs.pm/gen_stage/GenStage.Dispatcher.html
+
+### DemandDispatcher
+
+- default dispatcher
+
+### BroadcastDispatcher
+
+- useful when you have different types of consumers subscribed to the same producer, and need the same data, but for different purposes
+- each consumer can opt-in for specific events and discard the rest
+- Configure `selector` in the Consumer module
+
+```elixir
+def init(state) do
+  selector =
+    fn incoming_event ->
+      # return `true` to accept it, or `false` to reject it.
+    end
+
+  subscribe_to = [
+    {SomeProducer, selector: selector}
+  ]
+
+  {:consumer, state, subscribe_to: subscribe_to}
+end
+```
+
+### PartitionDispatcher
+
+- configure the hash function in the Producer module
+- subscribe to a partition in the Consumer module
+
+```elixir
+# Producer
+
+def init(state) do
+  hash =
+    fn event ->
+      # assign a partition (bucket) or `:none` to ignore it
+      {event, :c}
+    end
+
+  dispatcher_opts = [
+    partitions: [:a, :b, :c],
+    hash: hash
+  ]
+
+  {:producer, state, dispatcher: {GenStage.ParitionDispatcher, dispatcher_opts}}
+end
+```
+
+```elixir
+# Consumer
+
+subscribe_to = [
+  {SomeProducer, partition: :b}
+]
+
+{:consumer, state, subscribe_to: subscribe_to}
+```
