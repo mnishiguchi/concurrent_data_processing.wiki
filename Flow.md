@@ -1,3 +1,5 @@
+# Elixir Flow
+
 ## CSV
 
 - [Example CSV files (ourairports.com)](https://ourairports.com/data/)
@@ -44,12 +46,12 @@
 IO.inspect(data, limit: :infinity)
 ```
 
-## Windows and Triggers
+### Windows and Triggers
 
 - Operations like Flow.reduce/3, group_by/2, and take_sort/3 require all events to complete before producing a result.
 - what if the data source keeps producing events for a really long time, or keeps producing events forever?
 
-### [windows](https://hexdocs.pm/flow/Flow.Window.html)
+#### [windows](https://hexdocs.pm/flow/Flow.Window.html)
 
 - like folders for events
 - All events going through Flow are grouped together by a window
@@ -61,7 +63,7 @@ IO.inspect(data, limit: :infinity)
   - `Flow.Window.periodic/2` - like fixed/3 but groups events by processing time.
   - `Flow.Window.count/1` - groups events when they reach the given count.
 
-### triggers
+#### triggers
 
 - work like checkpoints and all trigger functions take a window as their first argument.
 - When a trigger event occurs, you have the opportunity to take data out of the flow by specifying what events to emit.
@@ -70,6 +72,46 @@ IO.inspect(data, limit: :infinity)
   - `Flow.Window.trigger_every/2` - triggers when you reach the given count of events.
   - `Flow.Window.trigger_periodically/3` - triggers at the specified time duration.
   - `Flow.Window.trigger/3` - used for implementing custom triggers.
+
+#### detecting when a trigger occurs using `Flow.on_trigger/2`
+
+- We can customize the behavior of the callback function, based on the state of the flow.
+- Within the callback function, you have the opportunity to use the snapshot data in whichever way you want. For example, you can update your database to persist the events or send them elsewhere for processing.
+
+- arg0: an existing flow
+- arg1: a callback function, whose arity is 1..3 as follows
+  - arg0: The latest accumulator from the reducer
+  - arg1: Partition information as a tuple, containing
+    - the current partition index
+    - total number of partitions in use
+  - arg2: Window information as a tuple, containing
+    - the window name
+    - window identifier
+    - trigger information, which can be
+      - `:done`
+      - like `{:every, 500}`
+      - like `{:periodically, 5, :minute}`
+- the return value
+  - must be a two-element tuple of
+    - pos0: a list of events, which will be sent down the flow
+    - pos1: the new accumulator value.
+
+- alternatives:
+  - https://hexdocs.pm/flow/Flow.html#emit_and_reduce/3
+  - https://hexdocs.pm/flow/Flow.html#emit/2
+
+### Limiting concurrency
+
+useful in some cases, for example,
+- when debugging
+- when you need all accumulated data in one place
+
+```elixir
+...
+# limit the concurrency to just one reducer process
+|> Flow.partition(stages: 1)
+...
+```
 
 ## how Flow works with GenStage
 
