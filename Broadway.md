@@ -1,4 +1,3 @@
-# Broadway
 
 ## RabitMQ
 
@@ -20,7 +19,7 @@ brew services list
 - http://localhost:15672
 - use the default username guest with password guest to log in.
 
-#### Publish message
+### Publish message
 
 - use this to test our data-ingestion pipeline
 - the payload could be anything
@@ -74,9 +73,42 @@ brew services list
 - configure acknowledgements on a per-message basis
 - a place to check what messages have failed and why and decide on further action
 
-### Choosing the right requeue strategy
+## Choosing the right requeue strategy
 
 > If you use the :reject_and_requeue setting, messages will be redelivered indefinitely. You can put a limit on retries by configuring the time to live (TTL) for messages using a policy, or use a dead-letter queue.
 
 - https://www.rabbitmq.com/ttl.html
 - https://hexdocs.pm/broadway_rabbitmq/BroadwayRabbitMQ.Producer.html#module-choosing-the-right-requeue-strategy
+
+## Batching messages
+
+- group relevant messages together to perform operations in bulk
+- For example: rather than inserting tickets in the database one by one, we will group them together, and perform a single “insert all” operation
+
+```elixir
+%Broadway.BatchInfo{
+  batch_key: :default,
+  batcher: :default,
+  partition: nil,
+  size: 3
+}
+```
+
+## Publish message using AMQP library
+
+```elixir
+send_messages = fn num_messages ->
+  # Connect to the RabbitMQ server, using the default port and credentials
+  {:ok, connection} = AMQP.Connection.open()
+  # Once you have the connection, you can open a channel and start publishing messages to a queue
+  {:ok, channel} = AMQP.Channel.open(connection)
+
+  Enum.each(1..num_messages, fn _ ->
+    event = Enum.random(["cinema", "musical", "play"])
+    user_id = Enum.random(1..3)
+    AMQP.Basic.publish(channel, "", "bookings_queue", "#{event},#{user_id}")
+  end)
+
+  AMQP.Connection.close(connection)
+end
+```
