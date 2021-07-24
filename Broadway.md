@@ -84,6 +84,7 @@ brew services list
 
 - group relevant messages together to perform operations in bulk
 - For example: rather than inserting tickets in the database one by one, we will group them together, and perform a single “insert all” operation
+- Static batching and dynamic batching
 
 ```elixir
 %Broadway.BatchInfo{
@@ -93,6 +94,17 @@ brew services list
   size: 3
 }
 ```
+
+### Static batching
+
+- when you know how to group your messages in advance
+
+### Dynamic batching
+
+- when messages contain dynamic data
+- define batches at runtime using `:batch_key`
+- set `:batch_key` on the message using `Broadway.Message.put_batch_key/2` in your `handle_message/3` callback
+- The batch key is then used to partition the data within each batch for each batcher group.
 
 ## Publish message using AMQP library
 
